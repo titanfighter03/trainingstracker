@@ -2,6 +2,7 @@
 <html lang="de"><head><meta charset="utf-8">
 <title>Trainings-Tracker</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#123f9c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -71,15 +72,15 @@ details{margin-top:6px}summary{cursor:pointer;padding:8px 0;font-weight:500;colo
 #tm{position:fixed;inset:auto 0 0;z-index:5;background:#c8102e;color:#fff;padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px))}#tm .w{display:flex;align-items:center;gap:8px}#tm b{font:700 34px/1 "Barlow Condensed",sans-serif;flex:1}#tm button{background:transparent;border-color:#ffffff88}
 </style>
 <main class="w"><fieldset id="app" disabled></fieldset></main>
-<div class="w"><details class="box" id="sich"><summary>Sicherung und Umzug auf ein anderes Gerät</summary><p>Deine Einträge liegen nur in diesem Browser auf diesem Gerät. Speichere ab und zu eine Sicherung. Mit ihr holst du deine Einträge auch auf ein anderes Gerät.</p><div class="row" style="margin-top:10px"><button id="bs">Sicherung speichern</button><button id="bl">Sicherung laden</button><input type="file" id="bf" accept=".json,application/json" hidden aria-label="Sicherungsdatei"></div><p id="bm" role="status" style="margin-top:8px"></p></details></div>
+<div class="w"><details class="box" id="sich"><summary>Sicherung und Umzug auf ein anderes Gerät</summary><h3>Automatisch sichern</h3><p>Verbinde die App mit deinem privaten GitHub-Repository. Dann sichert sie jede Änderung von selbst und hält mehrere Geräte auf demselben Stand.</p><div id="sy-an" style="display:grid;gap:8px;margin-top:10px"><label for="sy-r">Privates Repository</label><input id="sy-r" autocomplete="off" autocapitalize="none" spellcheck="false"><label for="sy-t">Zugangsschlüssel, nur für dieses Repository</label><input id="sy-t" type="password" autocomplete="off"><button id="sy-v">Verbinden</button></div><div id="sy-aus" class="row" style="margin-top:10px" hidden><button id="sy-j">Jetzt sichern</button><button id="sy-x">Verbindung trennen</button></div><p id="sy-s" role="status" style="margin:8px 0 20px"></p><h3>Von Hand sichern</h3><p>Ohne Verbindung liegen deine Einträge nur in diesem Browser auf diesem Gerät.</p><div class="row" style="margin-top:10px"><button id="bs">Sicherung speichern</button><button id="bl">Sicherung laden</button><input type="file" id="bf" accept=".json,application/json" hidden aria-label="Sicherungsdatei"></div><p id="bm" role="status" style="margin-top:8px"></p></details></div>
 <div id="tm" hidden><div class="w"><span>Pause</span><b class="n" id="tt" role="timer"></b><button id="tp">+30 s</button><button id="tx">Beenden</button></div></div>
 <script>
 // Speicher auf diesem Gerät (localStorage), je Tag ein Eintrag
 {
 const KEY='trainings-tracker-v1',P=/^(config|day-\d{4}-\d\d-\d\d)$/,obj=v=>v&&typeof v==='object'&&!Array.isArray(v);
 const lies=()=>{const t=localStorage.getItem(KEY);if(!t)return{};try{const j=JSON.parse(t);if(obj(j))return j}catch{}localStorage.setItem(KEY+'-defekt',t);return{}};
-let cb=null;const snap=()=>({docs:Object.entries(lies()).map(([id,v])=>({id,data:()=>v})),metadata:{fromCache:false}});
-const col={doc:id=>({set:async v=>{const a=lies();a[id]=v;localStorage.setItem(KEY,JSON.stringify(a))}}),limit:()=>({onSnapshot:(f,err)=>{cb=f;try{f(snap())}catch(x){err(x)}}})};
+let cb=null,uhr=0;const bald=()=>{clearTimeout(uhr);uhr=setTimeout(()=>sync(),15000)};const snap=()=>({docs:Object.entries(lies()).map(([id,v])=>({id,data:()=>v})),metadata:{fromCache:false}});
+const col={doc:id=>({set:async v=>{const a=lies();a[id]=v;localStorage.setItem(KEY,JSON.stringify(a));bald()}}),limit:()=>({onSnapshot:(f,err)=>{cb=f;try{f(snap())}catch(x){err(x)}}})};
 window.claude={use:async n=>n==='user'?{id:async()=>'ich'}:{collection:()=>col}};
 addEventListener('storage',e=>{if(e.key===KEY&&cb)cb(snap())});
 navigator.storage?.persist?.().catch(()=>{});
@@ -98,7 +99,48 @@ $('bl').onclick=()=>$('bf').click();
 $('bf').onchange=async()=>{const f=$('bf').files[0];$('bf').value='';if(!f)return;try{const j=JSON.parse(await f.text());if(j?.app!=='trainings-tracker'||!obj(j.daten))throw 0;
  const neu=Object.entries(j.daten).map(([k,v])=>[k,sauber(k,v)]).filter(x=>x[1]);if(!neu.length)throw 0;
  if(!confirm((neu.length)+' Einträge laden? Tage, die es hier schon gibt, werden durch die Sicherung ersetzt.'))return;
- const a=lies();for(const[k,v]of neu)a[k]=v;localStorage.setItem(KEY,JSON.stringify(a));cb?.(snap());sag(neu.length+' Einträge geladen.')}catch{sag('Das ist keine lesbare Sicherung dieser App.')}};
+ const a=lies();for(const[k,v]of neu)a[k]=v;localStorage.setItem(KEY,JSON.stringify(a));cb?.(snap());bald();sag(neu.length+' Einträge geladen.')}catch{sag('Das ist keine lesbare Sicherung dieser App.')}};
+
+// ---------- Automatische Sicherung in ein privates GitHub-Repository ----------
+const SK='trainings-tracker-abgleich',API='https://api.github.com/repos/',DATEI='daten.json';
+let V=null;try{V=JSON.parse(localStorage.getItem(SK))}catch{}
+if(!obj(V)||!V.repo||!V.token)V=null;
+const merk=()=>{if(V)localStorage.setItem(SK,JSON.stringify(V));else localStorage.removeItem(SK)};
+const stat=(t,bad)=>{$('sy-s').textContent=t;$('sy-s').className=bad?'r':''};
+const zeig=()=>{$('sy-an').hidden=!!V;$('sy-aus').hidden=!V};
+const b64=t=>{const b=new TextEncoder().encode(t);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
+const un64=t=>new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+class Fehler extends Error{}
+const ruf=(v,pfad,o={})=>fetch(API+v.repo+pfad,{...o,cache:'no-store',headers:{Accept:'application/vnd.github+json',Authorization:'Bearer '+v.token}});
+const pruef=a=>{if(a.status===401)throw new Fehler('Der Schlüssel ist ungültig oder abgelaufen. Trenne die Verbindung und trag einen neuen ein.');if(a.status===403||a.status===429)throw new Fehler('GitHub lehnt den Zugriff ab. Der Schlüssel braucht „Contents: Read and write“.');if(!a.ok)throw new Fehler('GitHub antwortet mit Fehler '+a.status+'.')};
+async function privat(v){const a=await ruf(v,'');if(a.status===404)throw new Fehler('Repository nicht gefunden. Prüfe den Namen und ob der Schlüssel dafür gilt.');pruef(a);if((await a.json()).private!==true)throw new Fehler('Dieses Repository ist öffentlich. Es wird nichts gesichert, bis du es auf privat stellst.')}
+async function hole(v){const a=await ruf(v,'/contents/'+DATEI);if(a.status===404)return{sha:null,daten:{}};pruef(a);let j=await a.json();const sha=j.sha;if(j.encoding!=='base64'){const b=await ruf(v,'/git/blobs/'+sha);pruef(b);j=await b.json()}
+ let d;try{d=JSON.parse(un64(j.content))}catch{}if(d?.app!=='trainings-tracker'||!obj(d.daten))throw new Fehler('Die Datei daten.json im Repository ist nicht lesbar. Es wurde nichts überschrieben.');
+ const n={};for(const[k,x]of Object.entries(d.daten)){const y=sauber(k,x);if(y)n[k]=y}return{sha,daten:n}}
+// Beide Seiten geändert: hier eingetragene Werte gehen vor, der Rest wird ergänzt
+const beide=(h,f)=>{const n={...f,...h};for(const k of['ex','meals','mob','variant'])if(h[k]||f[k])n[k]={...f[k],...h[k]};return n};
+let laeuft=false,noch=false;
+async function sync(ende){if(!V)return;if(laeuft){noch=true;return}laeuft=true;noch=false;clearTimeout(uhr);const v=V;
+ try{await privat(v);
+  for(let mal=0;;mal++){const fern=await hole(v);if(V!==v)return;
+   const hier=lies(),st=v.stand||{},neu={},S=x=>x===undefined?undefined:JSON.stringify(x);let hAnders=false,fAnders=false;
+   for(const k of new Set([...Object.keys(hier),...Object.keys(fern.daten)])){const h=S(hier[k]),f=S(fern.daten[k]),b=st[k];
+    neu[k]=h===f||f===undefined||(h!==undefined&&f===b)?hier[k]:h===undefined||h===b?fern.daten[k]:beide(hier[k],fern.daten[k]);
+    const n=S(neu[k]);if(n!==h)hAnders=true;if(n!==f)fAnders=true}
+   if(hAnders){localStorage.setItem(KEY,JSON.stringify(neu));cb?.(snap())}
+   if(fAnders){const body=JSON.stringify({message:'Einträge gesichert',content:b64(JSON.stringify({app:'trainings-tracker',daten:neu},null,1)),...(fern.sha?{sha:fern.sha}:{})});
+    const a=await ruf(v,'/contents/'+DATEI,{method:'PUT',body,keepalive:!!ende&&body.length<6e4});if((a.status===409||a.status===422)&&mal<2)continue;pruef(a)}
+   if(V!==v)return;v.stand=Object.fromEntries(Object.entries(neu).map(([k,x])=>[k,S(x)]));merk();break}
+  stat('Zuletzt gesichert: heute um '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})+' Uhr.')}
+ catch(x){if(V===v)stat(x instanceof Fehler?x.message:'Gerade keine Verbindung. Die Sicherung wird nachgeholt.',x instanceof Fehler)}
+ finally{laeuft=false;if(noch)bald()}}
+$('sy-r').value=(location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]:'name')+'/training-daten';
+$('sy-v').onclick=async()=>{const repo=$('sy-r').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/(\.git)?\/?$/,''),token=$('sy-t').value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!/^[\w-]+$/.test(token)){stat('Bitte Repository als name/repository und den Schlüssel eintragen.',1);return}
+ stat('Verbindung wird geprüft …');$('sy-v').disabled=true;try{await privat({repo,token});V={repo,token,stand:{}};merk();$('sy-t').value='';zeig();await sync()}catch(x){stat(x instanceof Fehler?x.message:'Keine Verbindung zu GitHub. Versuch es noch einmal.',1)}$('sy-v').disabled=false};
+$('sy-j').onclick=()=>{stat('Wird gesichert …');sync()};
+$('sy-x').onclick=()=>{if(!confirm('Verbindung trennen? Deine Einträge bleiben auf diesem Gerät und im Repository.'))return;V=null;merk();zeig();stat('Getrennt. Lösche den Schlüssel auch auf GitHub, wenn du ihn nicht mehr brauchst.')};
+zeig();sync();addEventListener('online',()=>sync());document.addEventListener('visibilitychange',()=>setTimeout(()=>sync(document.hidden),document.hidden?30:0));
 }
 </script>
 <script>
