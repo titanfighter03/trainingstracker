@@ -1,5 +1,5 @@
 // Speichert die App auf dem Gerät, damit sie auch ohne Internet startet.
-const CACHE='training-v5';
+const CACHE='training-v6';
 const DATEIEN=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','schrift/barlow-400.woff2','schrift/barlow-500.woff2','schrift/barlow-600.woff2','schrift/barlow-condensed-700.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(DATEIEN)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('training-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});

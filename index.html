@@ -186,7 +186,9 @@ y3:[VW,['zxyxzK_w68I','Beine und Waden ohne Geräte',23]],
 y4:[VW,['wPAASkvSxlk','Oberkörper Muskelaufbau ohne Equipment',33]],
 y5:[VW,['tn57ZkO8lnE','Po-Workout ohne Geräte',11],['etcOQb6ptTA','Unterer Rücken und gesunde Haltung',13],['Vnlfq4mbxqk','Mobility-Routine',13]]};
 S.y1=['Push: Brust und Schultern',[]];S.y2=['Pull: Rücken und Bizeps',[]];S.y3=['Beine und Waden',[]];S.y4=['Oberkörper',[]];S.y5=['Po, Rücken, Mobility',[]];
-const WY=['','y1','y2','','y3','y4','y5'],FT=['Zu leicht','Genau richtig','Zu schwer'];
+const WY=['','y1','y2','','y3','y4','y5'],
+// Einmalige Abweichungen vom Videoplan
+WX={'2026-12-17':'y2','2026-12-18':'y3','2026-12-19':'y1'},FT=['Zu leicht','Genau richtig','Zu schwer'];
 // Gericht: [Name, kcal, Eiweiß, Kohlenhydrate, Fett, Zutaten]
 const F={po:['Porridge',880,34,103,34,'100 g Haferflocken, 350 ml Milch, 1 Banane, 30 g Nüsse'],br:['Brot, Eier, Quark',1050,73,110,31,'150 g Vollkornbrot, 3 Eier, 30 g Käse, 250 g Magerquark, 100 g Beeren, 1 Apfel, 15 g Honig'],qu:['Quarkmüsli',920,57,104,28,'250 g Magerquark, 150 ml Milch, 100 g Haferflocken, 1 Banane, 30 g Nüsse'],hr:['Hähnchen-Reis-Pfanne',860,50,105,25,'150 g Hähnchenbrust, 120 g Reis, 250 g TK-Gemüse, 2 EL Öl'],ch:['Chili mit Reis',940,48,123,27,'125 g Hackfleisch, 125 g Kidneybohnen, 75 g Mais, 200 g Dosentomaten, 110 g Reis, 1 TL Öl'],th:['Thunfischnudeln',870,53,107,24,'140 g Nudeln, 110 g Thunfisch, 200 g Dosentomaten, 20 g Käse, 1½ EL Öl'],ka:['Kartoffeln, Quark, Eier',960,59,99,34,'500 g Kartoffeln, 250 g Magerquark, 2 Eier, 150 g TK-Gemüse, 2 EL Öl'],bo:['Bolognese',890,48,102,30,'130 g Nudeln, 125 g Hackfleisch, 250 g Dosentomaten, 15 g Käse, 1 TL Öl'],wr:['Hähnchen-Wraps',920,57,109,25,'3 Wraps, 120 g Hähnchenbrust, 60 g Kidneybohnen, 100 g Tomaten, 80 g Joghurt, 25 g Käse'],li:['Linsen-Feta-Reis',860,36,104,32,'200 g Linsen, 90 g Reis, 80 g Feta, 150 g Tomaten, 1 EL Öl'],la:['Lachs mit Kartoffeln',920,45,98,36,'125 g Lachs, 500 g Kartoffeln, 250 g TK-Gemüse, 100 g Joghurt, 1½ EL Öl']};
 const FW=[['po','wr','th'],['po','hr','ch'],['br','ch','hr'],['qu','th','ka'],['po','bo','wr'],['br','bo','li'],['qu','li','la']],MN=['Morgens','Mittags','Abends'];
@@ -201,7 +203,7 @@ const diff=(a,b)=>Math.round((D(a)-D(b))/864e5),mon=k=>add(k,-((D(k).getDay()+6)
 const cp=o=>JSON.parse(JSON.stringify(o)),okd=k=>/^\d{4}-\d\d-\d\d$/.test(k);
 
 let days={},cfg={},sel=today(),tab='training',col=null,locked=true,prog='',dirty=new Set(),fly=null,late=false,tEnd=0,tInt=0,wait=0;
-const day=()=>days[sel]||{},yt=()=>cfg.plan!=='eigene',sess=(k=sel)=>{const d=days[k],s=d?.session;if(s==='-')return'';if(S[s])return s;const v=Object.values(d?.vid||{}).some(Boolean),x=Object.values(d?.ex||{}).some(x=>(x?.s||[]).some(q=>q?.ok));return(v||(!x&&yt())?WY:WD)[D(k).getDay()]};
+const day=()=>days[sel]||{},yt=()=>cfg.plan!=='eigene',sess=(k=sel)=>{const d=days[k],s=d?.session;if(s==='-')return'';if(S[s])return s;const v=Object.values(d?.vid||{}).some(Boolean),x=Object.values(d?.ex||{}).some(x=>(x?.s||[]).some(q=>q?.ok));return v||(!x&&yt())?WX[k]||WY[D(k).getDay()]:WD[D(k).getDay()]};
 const okS=x=>(x?.s||[]).filter(s=>s&&s.ok),trained=d=>Object.values(d?.ex||{}).some(x=>okS(x).length)||Object.entries(d?.vid||{}).some(([k,v])=>v&&k!==VW[0]);
 const keys=()=>Object.keys(days).sort();
 const start=()=>okd(cfg.start||'')?mon(cfg.start):mon(keys().find(k=>trained(days[k]))||sel);
